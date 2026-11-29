@@ -175,6 +175,8 @@ try {
 - 单独起一个线程（`download-chapters`），窗口还能用。下载期间按钮是灰的。
 - 某一页下不来就跳过，接着下下一页；**连续失败 3 页**就停下来，剩下的不下了。
 - 进度显示在窗口标题上（`WindowTitle` 的 `chapterDownloadProgress`，跟连续下载的进度是分开的两项，不会互相冲掉），下完就不显示了。
+- 进度的话是"下载后续章节 2/10 已下载12/40页"，**每下完一页就更新一次**。页数是**当前正在下的这一章**的，不是所有章加起来——每一章的页面信息是下到那一章的时候才拿到的，本来也拿不到别的章的页数。
+- 没在主窗口打开过漫画的时候（`channelInfo` 是 null），标题里没有基本信息，但下载进度照样要显示出来——`ComicViewer.refreshTitle()` 以前会在这里直接返回，把进度一起吞掉了。
 - 确认框上的话要写清楚「一共多少章」和「从哪一章到哪一章」，不然看到个数字会以为是下到第几章（`buildDownloadMessage`）。
 
 下载的代码拆成两部分：界面上的 `downloadChapters(ChapterDownloader, comicId, sections)` 只管逻辑（跳过失败的页、连续失败三次就停），真正下载用 `EngineDownloader`（走插件引擎）。测试用假的 `ChapterDownloader` 来验证逻辑，不用连网络。

@@ -881,7 +881,7 @@ public class ComicViewer {
 	 * 所以不管谁改标题，都不会把别的部分弄丢。
 	 */
 	private void refreshTitle() {
-		if (frame == null || channelInfo == null) {
+		if (frame == null) {
 			return;
 		}
 		if (!EventQueue.isDispatchThread()) {
@@ -910,19 +910,31 @@ public class ComicViewer {
 		String status = title.getStatus();
 		if (StringUtils.isNotBlank(failed)) {
 			// 失败了比正在做的事更重要，只显示失败的原因
-			sb.append(" - ").append(failed);
+			appendTitlePart(sb, failed);
 		} else if (StringUtils.isNotBlank(status)) {
-			sb.append(" - ").append(status);
+			appendTitlePart(sb, status);
 		}
 		String progress = title.getDownloadProgress();
 		if (StringUtils.isNotBlank(progress)) {
-			sb.append(" - ").append(progress);
+			appendTitlePart(sb, progress);
 		}
 		String chapterProgress = title.getChapterDownloadProgress();
 		if (StringUtils.isNotBlank(chapterProgress)) {
-			sb.append(" - ").append(chapterProgress);
+			appendTitlePart(sb, chapterProgress);
 		}
 		return sb.toString();
+	}
+
+	/**
+	 * 往标题里加一段内容，前面加个 " - "。
+	 *
+	 * 前面已经有内容了才加分隔符，不然基本信息为空的时候标题会变成 " - xxx"。
+	 */
+	private static void appendTitlePart(StringBuilder sb, String part) {
+		if (sb.length() > 0) {
+			sb.append(" - ");
+		}
+		sb.append(part);
 	}
 
 	/** 页码文字的大小，图片缩放了文字也跟着缩放 */
@@ -1101,6 +1113,10 @@ public class ComicViewer {
 	}
 
 	private String getBasicTitle() {
+		if (channelInfo == null) {
+			// 还没打开过漫画，基本信息没有，就只显示别的部分（比如下载进度）
+			return "";
+		}
 		return channelInfo.getName() + " - " + StringUtils.defaultString(comicName, comicId) + " - "
 				+ StringUtils.defaultString(sectionName, sectionId) + " - " + pageNo + "/" + pageMap.size();
 	}

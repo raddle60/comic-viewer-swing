@@ -46,4 +46,21 @@ public class WindowTitleTest {
 		title.setDownloadProgress("已下载 5/20");
 		Assert.assertEquals(BASIC + " - 正在翻页 - 已下载 5/20", ComicViewer.buildTitle(BASIC, title));
 	}
+
+	@Test
+	public void 还没打开漫画的时候下载进度也要显示() {
+		// 没打开过漫画的时候基本信息是空的，但下载后续章节的进度还是要显示出来，
+		// 不然用户看不到到底有没有在下载
+		WindowTitle title = new WindowTitle();
+		title.setChapterDownloadProgress("下载后续章节 2/10 已下载45页");
+		Assert.assertEquals("下载后续章节 2/10 已下载45页", ComicViewer.buildTitle("", title));
+	}
+
+	@Test
+	public void 还没打开漫画的时候前面不要多一个横线() {
+		WindowTitle title = new WindowTitle();
+		title.setChapterDownloadProgress("下载后续章节 2/10 已下载45页");
+		String result = ComicViewer.buildTitle("", title);
+		Assert.assertFalse("开头不该有多余的横线：" + result, result.startsWith(" - "));
+	}
 }

@@ -115,6 +115,17 @@ public class DownloadChaptersTest {
 	}
 
 	@Test
+	public void 进度的话要写清楚第几章和多少页() {
+		// 页数是当前正在下的这一章的
+		Assert.assertEquals("下载后续章节 2/10 已下载12/40页",
+				OpenComicDialog.buildDownloadProgress(10, 2, 12, 40));
+		Assert.assertEquals("下载后续章节 1/1 已下载0/40页",
+				OpenComicDialog.buildDownloadProgress(1, 1, 0, 40));
+		Assert.assertEquals("下载后续章节 10/10 已下载13/13页",
+				OpenComicDialog.buildDownloadProgress(10, 10, 13, 13));
+	}
+
+	@Test
 	public void 确认框上的话要写清楚多少章() {
 		// 章节列表是倒序的：第一个是最新的一章
 		List<SectionInfo> list = new ArrayList<SectionInfo>();

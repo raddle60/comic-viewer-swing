@@ -82,6 +82,8 @@ public class OpenComicDialog extends JDialog {
 	private volatile String downloadingComicId = null;
 	/** 连续失败多少页就停下来 */
 	private static final int MAX_FAILED_IN_A_ROW = 3;
+	/** 每下多少页记一条日志 */
+	private static final int LOG_EVERY_PAGES = 10;
 
 	/**
 	 * 下载后续章节的进度回调。
@@ -539,6 +541,7 @@ public class OpenComicDialog extends JDialog {
 	private void downloadChapters(ChannelInfo channel, String comicId, List<SectionInfo> sections) {
 		ComicPluginEngine engine = new ComicPluginEngine();
 		try {
+			logger.log("开始下载后续章节 comicId[" + comicId + "] 一共" + sections.size() + "章");
 			engine.init(channel.getScriptFile());
 			int chaptersDone = downloadChapters(new EngineDownloader(engine), comicId, sections);
 			if (chaptersDone >= sections.size()) {
@@ -567,7 +570,11 @@ public class OpenComicDialog extends JDialog {
 	int downloadChapters(ChapterDownloader downloader, String comicId, List<SectionInfo> sections) {
 		int failedInARow = 0;
 		int chaptersDone = 0;
+		// 这次一共下了多少页，用来算多久记一条日志
 		int pagesDone = 0;
+		// 当前这一章的页数，进度是按这一章算的，不是所有章加起来
+		int chapterPagesDone = 0;
+		int chapterPagesTotal = 0;
 		for (SectionInfo section : sections) {
 			List<PageInfo> pages;
 			try {
@@ -579,6 +586,10 @@ public class OpenComicDialog extends JDialog {
 			if (pages == null) {
 				pages = new ArrayList<PageInfo>();
 			}
+			chapterPagesTotal = pages.size();
+			chapterPagesDone = 0;
+			logger.log("开始下载章节 comicId[" + comicId + "] sectionId[" + section.getSectionId() + "] name["
+					+ section.getName() + "] 共" + chapterPagesTotal + "页");
 			for (PageInfo page : pages) {
 				boolean ok;
 				try {
@@ -591,9 +602,16 @@ public class OpenComicDialog extends JDialog {
 				if (ok) {
 					failedInARow = 0;
 					pagesDone++;
+					chapterPagesDone++;
 				} else {
 					// 这一页下不来就跳过，接着下下一页
 					failedInARow++;
+				}
+				// 每下完一页就报一次进度，不然一章几十页，下完才知道有没有在动
+				showDownloadProgress(buildDownloadProgress(sections.size(), chaptersDone + 1, chapterPagesDone, chapterPagesTotal));
+				if (pagesDone > 0 && pagesDone % LOG_EVERY_PAGES == 0) {
+					logger.log("下载进度 comicId[" + comicId + "] sectionId[" + section.getSectionId() + "] 已下载"
+							+ chapterPagesDone + "/" + chapterPagesTotal + "页");
 				}
 				if (failedInARow >= MAX_FAILED_IN_A_ROW) {
 					// 连续失败这么多次了，停下来
@@ -602,9 +620,25 @@ public class OpenComicDialog extends JDialog {
 				}
 			}
 			chaptersDone++;
-			showDownloadProgress("下载后续章节 " + chaptersDone + "/" + sections.size() + " 已下载" + pagesDone + "页");
+			logger.log("章节下载完成 comicId[" + comicId + "] sectionId[" + section.getSectionId() + "] 下了" + chapterPagesDone + "页");
 		}
+		showDownloadProgress(buildDownloadProgress(sections.size(), chaptersDone, chapterPagesDone, chapterPagesTotal));
 		return chaptersDone;
+	}
+
+	/**
+	 * 下载进度的话，比如"下载后续章节 2/10 已下载12/40页"。
+	 *
+	 * 页数是当前正在下的这一章的，不是所有章加起来。
+	 *
+	 * @param totalChapters 一共要下几章
+	 * @param currentChapter 正在下第几章
+	 * @param chapterPagesDone 这一章已经下了多少页
+	 * @param chapterPagesTotal 这一章一共有多少页
+	 * @return 进度的话
+	 */
+	static String buildDownloadProgress(int totalChapters, int currentChapter, int chapterPagesDone, int chapterPagesTotal) {
+		return "下载后续章节 " + currentChapter + "/" + totalChapters + " 已下载" + chapterPagesDone + "/" + chapterPagesTotal + "页";
 	}
 
 	/**
