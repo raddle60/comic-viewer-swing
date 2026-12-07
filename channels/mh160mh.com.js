@@ -141,6 +141,10 @@ function parseComicName(doc, content) {
  * /mh160tuku/m/魔皇大管家_23400/第934话都是我的错_76320916/0001.jpg
  * 前面要拼上图片服务器，站点脚本里是从 IMAGE_HOSTS 里面随机挑一个的。
  *
+ * 缓存文件名不指定，跟着图片地址走（地址末尾是 0001.jpg，缓存里就是 0001.jpg）。
+ * 图片服务器返回的其实是 webp（Content-Type: image/webp），跟地址上的后缀不一致，
+ * 不过读图片是按内容判断格式的，后缀叫什么不影响。
+ *
  * @param comicId 漫画id
  * @param sectionId 章节id
  */
@@ -159,8 +163,7 @@ function getPages(comicId, sectionId) {
 	for (var i = 0; i < paths.length; i++) {
 		pages.push({
 			pageNo : i + 1,
-			pageUrl : toImageUrl(paths[i]),
-			filename : (i + 1) + ".webp"
+			pageUrl : toImageUrl(paths[i])
 		});
 	}
 	return pages;
@@ -238,7 +241,8 @@ function loadRemoteImage(comicId, sectionId, pageNo, imageUrl) {
 	for (var i = 0; i < IMAGE_HOSTS.length; i++) {
 		var url = "https://" + IMAGE_HOSTS[i] + path;
 		try {
-			httpclient.saveRemoteImage(channel.name, comicId, sectionId, url, pageNo + ".webp", headers, 10);
+			// 缓存文件名传空串，就是用图片地址末尾的文件名，跟界面上找缓存用的是同一个规则
+			httpclient.saveRemoteImage(channel.name, comicId, sectionId, url, "", headers, 10);
 			return;
 		} catch (e) {
 			allNotFound = allNotFound && httpclient.isNotFound(e);
@@ -250,7 +254,7 @@ function loadRemoteImage(comicId, sectionId, pageNo, imageUrl) {
 		// 所有图片服务器都说不存在，写一张not found的图存到本地，
 		// 下次就不用再一个一个服务器去试了
 		try {
-			httpclient.writeNotFoundImage(channel.name, comicId, sectionId, imageUrl, pageNo + ".webp");
+			httpclient.writeNotFoundImage(channel.name, comicId, sectionId, imageUrl, "");
 			log.info("这一页不存在，写了not found图片 comicId[" + comicId + "] sectionId[" + sectionId + "] pageNo[" + pageNo + "]");
 			return;
 		} catch (e) {
