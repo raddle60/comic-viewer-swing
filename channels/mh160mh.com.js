@@ -27,6 +27,30 @@ var COMIC_DIR = "/kanmanhua/";
  * 哪个抽风了就换下一个
  */
 var IMAGE_HOSTS = [ "xwdf.tgmhfc.uk", "mhreswhm.tgmhfc.uk", "qwe123.tgmhfc.uk", "resmhpic.tgmhfc.uk", "reszxc.tgmhfc.uk" ];
+
+/**
+ * 上一次下载成功的图片服务器，下一次先用它。
+ *
+ * 只记在脚本里（内存里），程序重启或者重新打开漫画以后就回到默认顺序。
+ * 预加载会同时下好几页，多个线程可能互相覆盖这个值，最坏就是多试一次慢的服务器，不影响结果。
+ */
+var lastGoodHost = null;
+
+/**
+ * 要试的图片服务器顺序：上次成功的排第一个，其余的按默认顺序跟在后面
+ */
+function hostOrder() {
+	var hosts = [];
+	if (lastGoodHost != null) {
+		hosts.push(lastGoodHost);
+	}
+	for (var i = 0; i < IMAGE_HOSTS.length; i++) {
+		if (IMAGE_HOSTS[i] != lastGoodHost) {
+			hosts.push(IMAGE_HOSTS[i]);
+		}
+	}
+	return hosts;
+}
 /** 章节页面里存图片列表的脚本变量，一个章节可能分成好几组 */
 var MURL_VARS = [ "qTcms_S_m_murl_e", "qTcms_S_m_murl_e2", "qTcms_S_m_murl_e3" ];
 /** 图片列表里每一项之间的分隔符 */
@@ -224,7 +248,7 @@ function toImageUrl(path) {
  * 加载图片
  *
  * 图片服务器不带 referer 会返回 404，所以要带上章节页面的地址；
- * 一个服务器不行就换下一个。
+ * 先试上一次成功的那个服务器，不行再按默认顺序换下一个。
  *
  * @param comicId 漫画id
  * @param sectionId 章节id
@@ -236,18 +260,21 @@ function loadRemoteImage(comicId, sectionId, pageNo, imageUrl) {
 		"referer" : sectionUrl(comicId, sectionId)
 	};
 	var path = imagePath(imageUrl);
+	var hosts = hostOrder();
 	// 全是404才说明这一页是真的没有了，网络问题不算
 	var allNotFound = true;
-	for (var i = 0; i < IMAGE_HOSTS.length; i++) {
-		var url = "https://" + IMAGE_HOSTS[i] + path;
+	for (var i = 0; i < hosts.length; i++) {
+		var url = "https://" + hosts[i] + path;
 		try {
 			// 缓存文件名传空串，就是用图片地址末尾的文件名，跟界面上找缓存用的是同一个规则
 			httpclient.saveRemoteImage(channel.name, comicId, sectionId, url, "", headers, 10);
+			// 记下这次成功的服务器，下一页先用它
+			lastGoodHost = hosts[i];
 			return;
 		} catch (e) {
 			allNotFound = allNotFound && httpclient.isNotFound(e);
 			log.info("下载图片失败，换一个图片服务器重试 comicId[" + comicId + "] sectionId[" + sectionId + "] pageNo[" + pageNo
-					+ "] host[" + IMAGE_HOSTS[i] + "] url[" + url + "] " + e);
+					+ "] host[" + hosts[i] + "] url[" + url + "] " + e);
 		}
 	}
 	if (allNotFound) {
